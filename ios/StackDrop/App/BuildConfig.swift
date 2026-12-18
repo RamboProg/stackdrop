@@ -25,6 +25,8 @@ enum BuildConfig {
         Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil
     }
 
+    static let VERSION_NAME = string("CFBundleShortVersionString")
+
     private static func string(_ key: String) -> String {
         (Bundle.main.object(forInfoDictionaryKey: key) as? String) ?? ""
     }

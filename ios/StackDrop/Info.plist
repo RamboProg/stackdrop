@@ -74,6 +74,13 @@
 		<string>https</string>
 	</array>
 
+	<!-- Plain HTTP to the local Firebase Emulator Suite in debug builds. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+
 	<!-- AdMob -->
 	<key>GADApplicationIdentifier</key>
 	<string>$(ADMOB_APP_ID)</string>
