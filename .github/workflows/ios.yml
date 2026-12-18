@@ -1,0 +1,97 @@
+name: iOS
+
+on:
+  push:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+  pull_request:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode version
+        run: xcodebuild -version
+
+      - name: Generate project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Developer/Xcode/DerivedData/**/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('ios/project.yml') }}
+
+      - name: Pick simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | /usr/bin/python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)["devices"]
+          ios = sorted((k for k in d if "iOS" in k), reverse=True)
+          for k in ios:
+              for dev in d[k]:
+                  if dev["name"].startswith("iPhone") and "Pro" in dev["name"]:
+                      print(dev["udid"]); sys.exit()
+          for k in ios:
+              for dev in d[k]:
+                  if dev["name"].startswith("iPhone"):
+                      print(dev["udid"]); sys.exit()
+          ')
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          echo "Simulator: $UDID"
+
+      - name: Build and test
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project StackDrop.xcodeproj -scheme StackDrop \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee build.log | grep -E "error:|warning: unre|Test Case|\*\* (BUILD|TEST)|Executed" || true
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Screenshots
+        if: success()
+        run: |
+          APP=$(find build/Build/Products -name "StackDrop.app" -path "*iphonesimulator*" | head -1)
+          xcrun simctl boot "${{ steps.sim.outputs.udid }}" || true
+          xcrun simctl install "${{ steps.sim.outputs.udid }}" "$APP"
+          mkdir -p shots
+          xcrun simctl launch "${{ steps.sim.outputs.udid }}" com.stackdrop.towers -SDScreenshotDemo YES
+          sleep 6;  xcrun simctl io "${{ steps.sim.outputs.udid }}" screenshot shots/1-splash-or-menu.png
+          sleep 6;  xcrun simctl io "${{ steps.sim.outputs.udid }}" screenshot shots/2-menu.png
+          sleep 8;  xcrun simctl io "${{ steps.sim.outputs.udid }}" screenshot shots/3-playing.png
+          sleep 8;  xcrun simctl io "${{ steps.sim.outputs.udid }}" screenshot shots/4-later.png
+
+      - name: Upload screenshots
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-screenshots
+          path: ios/shots
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-build-log
+          path: ios/build.log

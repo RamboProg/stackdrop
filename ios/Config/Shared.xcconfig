@@ -1,0 +1,8 @@
+// Values shared by Debug and Release.
+
+// REVERSED_CLIENT_ID from GoogleService-Info.plist (com.googleusercontent.apps.…), needed for
+// Google sign-in to return to the app. Leave empty until the Firebase iOS app exists.
+GOOGLE_REVERSED_CLIENT_ID =
+
+// "//" starts a comment in xcconfig files, so URLs are built from this.
+SLASH = /
