@@ -29,9 +29,15 @@ final class GameOverScreen: Screen {
         retryButton.set(u * 22, over, u * 78, over + u * 13)
         menuButton.set(u * 32, over + u * 16, u * 68, over + u * 26)
         nameButton.set(u * 22, over - u * 13, u * 78, over - u * 3)
-        let gemsY = h * 0.09 + u * 43
+        let gemsY = headTop() + u * 43
         doubleButton.set(u * 64, gemsY - u * 6, u * 94, gemsY + u * 2)
     }
+
+    /**
+     * Baseline of the headline. iOS: the Dynamic Island is taller than Android's camera cutouts,
+     * so the results move down when the headline (cap height about 0.75 of its size) would reach into it.
+     */
+    private func headTop() -> Float { max(h * 0.09, widgets.topInset + u * 9.5 * 0.8) }
 
     /** A guest's new best can join the leaderboard once they pick a name. */
     private func offerName() -> Bool { game.newBest && game.profile == nil && game.onlineAvailable }
@@ -67,7 +73,7 @@ final class GameOverScreen: Screen {
         let t = game.stateTime
         let pulse: Float = game.reduceMotion ? 0.5 : 0.5 + 0.5 * sin(t * 5)
         let mode = game.mode
-        let top = h * 0.09
+        let top = headTop()
 
         let best = game.save.best(mode.id)
         let headline: String

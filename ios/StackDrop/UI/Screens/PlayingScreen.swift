@@ -91,7 +91,10 @@ final class PlayingScreen: Screen {
         let accent2 = Palette.accent2(game.theme)
         let still = game.reduceMotion
         let scorePop: Float = still ? 0 : hud.scorePop
-        neon.glowText(canvas, scoreText.of(game.mode.score), w / 2, h * 0.11, u * 15 * (1 + 0.25 * scorePop),
+        // iOS: the Dynamic Island is taller than Android's camera cutouts, so the score's baseline
+        // moves down when the digits (cap height about 0.75 of the size) would reach into it.
+        let scoreY = max(h * 0.11, widgets.topInset + u * 15 * 0.8)
+        neon.glowText(canvas, scoreText.of(game.mode.score), w / 2, scoreY, u * 15 * (1 + 0.25 * scorePop),
                       neon.textColor, glow: accent)
 
         let comboTime = hud.comboTime
