@@ -11,7 +11,19 @@ pnpm dev                  # Remotion Studio: preview and scrub every ad
 pnpm render               # all ads to out/*.mp4
 pnpm render TowerStreak   # just one
 pnpm test                 # simulation tests
+pnpm brand                # GrabStacks logo files to out/brand/ (PNG on navy and transparent, SVG mark)
+pnpm month                # the month of posts to out/month/ (skips finished files; pass ids to redo some)
+pnpm plan [YYYY-MM-DD]    # CONTENT_PLAN.md from the month's posts, optionally with dates
 ```
+
+## A month of posts
+
+`src/clips/month.ts` lists 40 posts over 30 days: the three ads below plus 37 clips built from the
+formats in `src/clips/formats.ts` (streak, collapse, rescue, slips, tall tower) and Themes-screen
+variants. Each clip is data (`ClipSpec` in `src/clips/clip.ts`): a scripted run, captions tied to
+game events ("on the first warn", "at the second streak"), and how it ends. One composition,
+`TowerClip`, plays any of them. `pnpm test` checks every post reaches the events it uses.
+`CONTENT_PLAN.md` is generated from the same list: schedule, captions, hashtags and pinned comments.
 
 ## The ads
 
