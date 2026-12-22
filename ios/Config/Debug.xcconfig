@@ -1,0 +1,19 @@
+// Debug builds always use Google's public test ad IDs, so real ads are never requested while
+// developing (same rule as app/build.gradle.kts).
+#include "Shared.xcconfig"
+
+ADMOB_APP_ID = ca-app-pub-3940256099942544~1458002511
+AD_REWARDED_ID = ca-app-pub-3940256099942544/1712485313
+AD_REWARDED_HIGH_ID = ca-app-pub-3940256099942544/1712485313
+AD_INTERSTITIAL_ID = ca-app-pub-3940256099942544/4411468910
+AD_INTERSTITIAL_HIGH_ID = ca-app-pub-3940256099942544/4411468910
+AD_BANNER_ID = ca-app-pub-3940256099942544/2435281174
+
+// YES: shows the EEA consent form from anywhere (ConsentManager debug geography).
+CONSENT_DEBUG_EEA = NO
+
+// YES: talk to the local Firebase Emulator Suite (backend/firebase.json ports).
+USE_EMULATORS = NO
+EMULATOR_HOST = localhost
+
+APP_ATTEST_ENV = development
