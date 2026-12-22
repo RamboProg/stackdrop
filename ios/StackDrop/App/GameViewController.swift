@@ -67,7 +67,9 @@ final class GameViewController: UIViewController {
         ads.attachBannerSlot(bannerSlot)
         applyBannerSlot()
 
-        bridge.startAds()
+        // The CI screenshot run (-SDScreenshotDemo YES) skips consent and ads, whose dialogs would
+        // cover the game in every screenshot.
+        if !UserDefaults.standard.bool(forKey: "SDScreenshotDemo") { bridge.startAds() }
         billing.start()
     }
 

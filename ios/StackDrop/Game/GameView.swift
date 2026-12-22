@@ -208,6 +208,7 @@ final class GameView: UIView {
     private var demoMenuTime: Float = 0
     private var demoTapIn: Float = 0
     private var demoClock: Float = 0
+    private var demoOverTime: Float = 0
 
     private func runScreenshotDemo() {
         if !screenshotDemo { return }
@@ -218,6 +219,15 @@ final class GameView: UIView {
             demoMenuTime += dt
             if demoMenuTime < 4 { return }
             demoStarted = true
+            if let stack = game.modes.first(where: { $0.id == "stack" }) { game.startMode(stack) }
+            demoTapIn = 0.9
+            return
+        }
+        if game.state == .GAME_OVER {
+            // Start over after a short look at the results, so later screenshots show play too.
+            demoOverTime += dt
+            if demoOverTime < 2.5 { return }
+            demoOverTime = 0
             if let stack = game.modes.first(where: { $0.id == "stack" }) { game.startMode(stack) }
             demoTapIn = 0.9
             return

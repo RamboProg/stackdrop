@@ -60,14 +60,15 @@ jobs:
 
       - name: Build and test
         run: |
-          set -o pipefail
+          STATUS=0
           xcodebuild test \
             -project StackDrop.xcodeproj -scheme StackDrop \
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
-            | tee build.log | grep -E "error:|warning: unre|Test Case|\*\* (BUILD|TEST)|Executed" || true
-          test "${PIPESTATUS[0]}" -eq 0
+            > build.log 2>&1 || STATUS=$?
+          grep -E "[0-9]: error:|Test Case.*failed|\*\* (BUILD|TEST)|Executed [0-9]+ tests" build.log | tail -60 || true
+          exit $STATUS
 
       - name: Screenshots
         if: success()
@@ -77,10 +78,10 @@ jobs:
           xcrun simctl install "${{ steps.sim.outputs.udid }}" "$APP"
           mkdir -p shots
           xcrun simctl launch "${{ steps.sim.outputs.udid }}" com.stackdrop.towers -SDScreenshotDemo YES
-          sleep 6;  xcrun simctl io "${{ steps.sim.outputs.udid }}" screenshot shots/1-splash-or-menu.png
-          sleep 6;  xcrun simctl io "${{ steps.sim.outputs.udid }}" screenshot shots/2-menu.png
-          sleep 8;  xcrun simctl io "${{ steps.sim.outputs.udid }}" screenshot shots/3-playing.png
-          sleep 8;  xcrun simctl io "${{ steps.sim.outputs.udid }}" screenshot shots/4-later.png
+          for n in 1 2 3 4 5 6; do
+            sleep 4
+            xcrun simctl io "${{ steps.sim.outputs.udid }}" screenshot "shots/$n.png"
+          done
 
       - name: Upload screenshots
         if: success()
