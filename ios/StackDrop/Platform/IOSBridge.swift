@@ -25,6 +25,9 @@ final class IOSBridge: NSObject, PlatformBridge {
     /** The raw nonce of the Sign in with Apple request in flight; Firebase checks its hash. */
     private var appleNonce: String? = nil
 
+    /** The Apple sheet in flight is for deleting the account, not for signing in. */
+    private var appleRevoking = false
+
     /** The latest text prompt's field delegate (UITextField holds it weakly); the next prompt replaces it. */
     private var promptDelegate: PromptFieldDelegate? = nil
 
@@ -138,18 +141,7 @@ final class IOSBridge: NSObject, PlatformBridge {
                 self.events(.Toast(message: IOSBridge.APPLE_NOT_SET_UP))
                 return
             }
-            guard let nonce = IOSBridge.randomNonce() else {
-                self.events(.AuthFailed(reason: IOSBridge.COULDNT_SIGN_IN))
-                return
-            }
-            self.appleNonce = nonce
-            let request = ASAuthorizationAppleIDProvider().createRequest()
-            request.requestedScopes = [.fullName, .email]
-            request.nonce = IOSBridge.sha256(nonce)
-            let controller = ASAuthorizationController(authorizationRequests: [request])
-            controller.delegate = self
-            controller.presentationContextProvider = self
-            controller.performRequests()
+            self.requestApple(revoking: false)
         }
     }
 
@@ -189,10 +181,32 @@ final class IOSBridge: NSObject, PlatformBridge {
         alert.addAction(UIAlertAction(title: "Keep my account", style: .cancel, handler: nil))
         alert.addAction(UIAlertAction(title: "Delete forever", style: .destructive) { [weak self] _ in
             guard let self = self else { return }
+            if self.online.signedInWithApple {
+                // Apple's sheet hands over a fresh authorisation code so the token can be revoked.
+                self.requestApple(revoking: true)
+                return
+            }
             self.events(.Toast(message: "Deleting your account…"))
             self.online.deleteAccount()
         })
         present(alert)
+    }
+
+    /** Opens Apple's sheet: to sign in, or ([revoking]) to get the code that revokes the token. */
+    private func requestApple(revoking: Bool) {
+        guard let nonce = IOSBridge.randomNonce() else {
+            events(.AuthFailed(reason: IOSBridge.COULDNT_SIGN_IN))
+            return
+        }
+        appleNonce = nonce
+        appleRevoking = revoking
+        let request = ASAuthorizationAppleIDProvider().createRequest()
+        if !revoking { request.requestedScopes = [.fullName, .email] }
+        request.nonce = IOSBridge.sha256(nonce)
+        let controller = ASAuthorizationController(authorizationRequests: [request])
+        controller.delegate = self
+        controller.presentationContextProvider = self
+        controller.performRequests()
     }
 
     func copyToClipboard(_ text: String) {
@@ -322,6 +336,14 @@ extension IOSBridge: ASAuthorizationControllerDelegate, ASAuthorizationControlle
     func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {
         let nonce = appleNonce
         appleNonce = nil
+        if appleRevoking {
+            appleRevoking = false
+            let code = (authorization.credential as? ASAuthorizationAppleIDCredential)?.authorizationCode
+                .flatMap { String(data: $0, encoding: .utf8) }
+            events(.Toast(message: "Deleting your account…"))
+            online.deleteAccount(appleAuthorizationCode: code)
+            return
+        }
         guard
             let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
             let rawNonce = nonce,
@@ -338,6 +360,15 @@ extension IOSBridge: ASAuthorizationControllerDelegate, ASAuthorizationControlle
 
     func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
         appleNonce = nil
+        if appleRevoking {
+            // Without Apple's code the token can't be revoked, so the account stays; the player can
+            // try again. Cancelling here means "keep my account".
+            appleRevoking = false
+            if let authError = error as? ASAuthorizationError, authError.code == .canceled { return }
+            Log.w(IOSBridge.TAG, "Apple authorisation for deletion failed", error)
+            events(.Toast(message: "Couldn't delete. Try again"))
+            return
+        }
         if let authError = error as? ASAuthorizationError, authError.code == .canceled {
             // The player closed Apple's sheet; nothing to say.
             Log.d(IOSBridge.TAG, "Sign in with Apple cancelled")

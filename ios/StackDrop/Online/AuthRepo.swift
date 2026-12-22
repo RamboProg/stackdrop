@@ -93,6 +93,19 @@ final class AuthRepo {
         return user.displayName
     }
 
+    /** True when the signed-in account came from Sign in with Apple. */
+    var usesApple: Bool {
+        auth.currentUser?.providerData.contains { $0.providerID == AuthRepo.APPLE_PROVIDER_ID } ?? false
+    }
+
+    /**
+     * iOS only: App Store rule 5.1.1(v) wants the Sign in with Apple token revoked when the account
+     * is deleted. [authorizationCode] comes from a fresh Apple authorisation.
+     */
+    func revokeApple(_ authorizationCode: String) async throws {
+        try await auth.revokeToken(withAuthorizationCode: authorizationCode)
+    }
+
     func signOut() {
         do {
             try auth.signOut()

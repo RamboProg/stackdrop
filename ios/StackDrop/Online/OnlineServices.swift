@@ -456,7 +456,10 @@ final class OnlineServices: OnlineApi {
     }
 
     /** Deletes the account and all of its cloud data, then starts over as a fresh guest. */
-    func deleteAccount() {
+    /** True when the player signed in with Apple; deleting then needs an Apple authorisation code. */
+    var signedInWithApple: Bool { auth?.usesApple ?? false }
+
+    func deleteAccount(appleAuthorizationCode: String? = nil) {
         guard let repo = profiles else { return }
         guard let authRepo = auth else { return }
         scope.launch { [weak self] in
@@ -464,6 +467,15 @@ final class OnlineServices: OnlineApi {
             // Stop saving first, so no write can recreate the cloud save after it is deleted.
             let uid = authRepo.uid
             if let uid = uid { self.cloud?.forget(uid) }
+            // iOS only: revoke the Apple token while still signed in (App Store rule 5.1.1(v)).
+            // A failed revoke doesn't stop the deletion; the player asked for their data gone.
+            if let code = appleAuthorizationCode {
+                do {
+                    try await authRepo.revokeApple(code)
+                } catch {
+                    Log.w(OnlineServices.TAG, "Revoking the Apple token failed", error)
+                }
+            }
             do {
                 try await repo.deleteAccount()
             } catch let e as CancellationError {

@@ -1,7 +1,7 @@
 import Foundation
 
 /**
- * Android `BuildConfig` stand-in. Values come from ios/Config/*.xcconfig through Info.plist, so
+ * Android `BuildConfig` stand-in. Values come from the ios/Config xcconfig files through Info.plist, so
  * Debug and Release differ exactly as the Android build types do.
  */
 enum BuildConfig {
